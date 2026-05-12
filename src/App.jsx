@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import ElegantPulseField from './ElegantPulseField.jsx'
 import './App.css'
 
 const RADAR_POINTS = 24
@@ -161,69 +162,33 @@ function App() {
   const meterStyle = useMemo(
     () => ({
       '--noise-level': noiseLevel,
-      '--noise-scale': 0.9 + noiseLevel * 0.55,
-      '--sweep-speed': `${Math.max(1.6, 5 - noiseLevel * 3)}s`,
+      '--noise-scale': 0.985 + noiseLevel * 0.035,
     }),
     [noiseLevel],
   )
 
   return (
     <main className="noise-check">
-      <section className="hero-panel">
-        <p className="eyebrow">Browser environment check</p>
-        <h1>Live surrounding noise radar</h1>
-        <p className="intro">
-          Use your device microphone to estimate the ambient noise around you and
-          visualize it as a real-time radar pulse.
-        </p>
-
-        <div className="actions" aria-live="polite">
-          {status === 'listening' ? (
-            <button type="button" className="secondary-button" onClick={stopMonitoring}>
-              Stop monitoring
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="primary-button"
-              onClick={startMonitoring}
-              disabled={status === 'requesting'}
-            >
-              {status === 'requesting' ? 'Requesting access...' : 'Start noise check'}
-            </button>
-          )}
-          <span className={`status-pill status-${status}`}>{message}</span>
+      <header className="topbar">
+        <div>
+          <p className="eyebrow">Environment check</p>
+          <h1>Noise radar</h1>
         </div>
-      </section>
+        <span className={`status-pill status-${status}`}>{message}</span>
+      </header>
 
       <section className="radar-panel" style={meterStyle}>
+        <div className="radar-copy">
+          <p className="eyebrow">Live microphone scan</p>
+          <p>
+            Local browser analysis for quick ambient noise awareness. The radar is
+            the signal; everything else is context.
+          </p>
+        </div>
+
         <div className="radar-card" aria-label={`Current noise level: ${displayLevel}%`}>
           <div className="radar">
-            <span className="radar-ring radar-ring-1"></span>
-            <span className="radar-ring radar-ring-2"></span>
-            <span className="radar-ring radar-ring-3"></span>
-            <span className="radar-sweep"></span>
-            <span className="radar-core"></span>
-
-            {noiseHistory.map((level, index) => {
-              const angle = (index / noiseHistory.length) * Math.PI * 2
-              const radius = 34 + level * 42
-              const x = 50 + Math.cos(angle) * radius
-              const y = 50 + Math.sin(angle) * radius
-
-              return (
-                <span
-                  className="radar-blip"
-                  key={`${index}-${Math.round(level * 100)}`}
-                  style={{
-                    left: `${x}%`,
-                    top: `${y}%`,
-                    opacity: 0.2 + level * 0.8,
-                    transform: `translate(-50%, -50%) scale(${0.7 + level * 1.7})`,
-                  }}
-                />
-              )
-            })}
+            <ElegantPulseField intensity={noiseLevel} />
           </div>
 
           <svg className="waveform" viewBox="0 0 320 82" aria-hidden="true">
@@ -239,29 +204,48 @@ function App() {
           </svg>
         </div>
 
-        <div className="readout">
-          <div>
-            <span className="readout-label">Current level</span>
-            <strong>{displayLevel}%</strong>
+        <aside className="side-console">
+          <div className="signal-summary">
+            <div className="meter">
+              <span className="meter-fill"></span>
+            </div>
+            <p className="summary">{noiseDescription}</p>
           </div>
-          <div>
-            <span className="readout-label">Peak</span>
-            <strong>{displayPeak}%</strong>
-          </div>
-          <div>
-            <span className="readout-label">Environment</span>
-            <strong>{noiseLabel}</strong>
-          </div>
-        </div>
 
-        <div className="meter">
-          <span className="meter-fill"></span>
-        </div>
+          <div className="readout">
+            <div>
+              <span className="readout-label">Level</span>
+              <strong>{displayLevel}%</strong>
+            </div>
+            <div>
+              <span className="readout-label">Peak</span>
+              <strong>{displayPeak}%</strong>
+            </div>
+            <div>
+              <span className="readout-label">Mode</span>
+              <strong>{noiseLabel}</strong>
+            </div>
+          </div>
 
-        <p className="summary">{noiseDescription}</p>
-        <p className="privacy-note">
-          The microphone stream is processed with the Web Audio API on this page only.
-        </p>
+          <div className="actions" aria-live="polite">
+            {status === 'listening' ? (
+              <button type="button" className="secondary-button" onClick={stopMonitoring}>
+                Stop
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="primary-button"
+                onClick={startMonitoring}
+                disabled={status === 'requesting'}
+              >
+                {status === 'requesting' ? 'Requesting...' : 'Start scan'}
+              </button>
+            )}
+          </div>
+
+          <p className="privacy-note">Processed locally. No audio upload.</p>
+        </aside>
       </section>
 
       <section className="info-grid">
