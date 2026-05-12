@@ -4,26 +4,42 @@ import './App.css'
 
 const RADAR_POINTS = 24
 const HISTORY_SEED = Array.from({ length: RADAR_POINTS }, () => 0)
+const INITIALIZING_DURATION_MS = 2400
+const RECOVERY_DURATION_MS = 3600
 
-function getNoiseLabel(level) {
-  if (level < 0.18) return 'Quiet'
-  if (level < 0.45) return 'Comfortable'
-  if (level < 0.7) return 'Noisy'
-  return 'Loud'
+function estimateDba(level) {
+  return Math.round(28 + Math.min(1, level) * 42)
 }
 
-function getNoiseDescription(level) {
-  if (level < 0.18) return 'Soft ambient sound, good for focus.'
-  if (level < 0.45) return 'Normal room tone with mild activity nearby.'
-  if (level < 0.7) return 'Noticeable activity around the microphone.'
-  return 'High surrounding noise detected.'
+function getTrustStateFromDba(dba) {
+  if (dba < 35) return 'quiet'
+  if (dba <= 50) return 'moderate'
+  return 'high'
+}
+
+function getNoiseLabel(trustState) {
+  if (trustState === 'initializing') return 'Initializing'
+  if (trustState === 'recovery') return 'Recovering'
+  if (trustState === 'quiet') return 'Ready'
+  if (trustState === 'moderate') return 'Compromised'
+  return 'Unreliable'
+}
+
+function getNoiseDescription(trustState) {
+  if (trustState === 'initializing') return 'System waking up, calibrating the sound field.'
+  if (trustState === 'quiet') return 'Environment ready, stable resonance detected.'
+  if (trustState === 'moderate') return 'Acceptable noise, resonance slightly disturbed.'
+  if (trustState === 'high') return 'Calibration not reliable, field coherence disrupted.'
+  return 'Returning to stability, coherence reforming.'
 }
 
 function App() {
   const [status, setStatus] = useState('idle')
   const [noiseLevel, setNoiseLevel] = useState(0)
   const [peakLevel, setPeakLevel] = useState(0)
+  const [estimatedDba, setEstimatedDba] = useState(28)
   const [noiseHistory, setNoiseHistory] = useState(HISTORY_SEED)
+  const [trustState, setTrustState] = useState('initializing')
   const [message, setMessage] = useState(
     'Start the check to request microphone permission.',
   )
@@ -35,6 +51,10 @@ function App() {
   const streamRef = useRef(null)
   const animationFrameRef = useRef(null)
   const lastUiUpdateRef = useRef(0)
+  const noiseLevelRef = useRef(0)
+  const monitoringStartedAtRef = useRef(0)
+  const recoveryUntilRef = useRef(0)
+  const trustStateRef = useRef('initializing')
 
   useEffect(() => {
     return () => {
@@ -72,7 +92,30 @@ function App() {
 
     if (now - lastUiUpdateRef.current > 80) {
       lastUiUpdateRef.current = now
-      setNoiseLevel((currentLevel) => currentLevel * 0.55 + normalizedLevel * 0.45)
+      const smoothedLevel = noiseLevelRef.current * 0.55 + normalizedLevel * 0.45
+      const nextDba = estimateDba(smoothedLevel)
+      const stableState = getTrustStateFromDba(nextDba)
+      const previousState = trustStateRef.current
+      const isInitializing = now - monitoringStartedAtRef.current < INITIALIZING_DURATION_MS
+      const movedTowardStability =
+        (previousState === 'high' && stableState !== 'high') ||
+        (previousState === 'moderate' && stableState === 'quiet')
+
+      if (movedTowardStability) {
+        recoveryUntilRef.current = now + RECOVERY_DURATION_MS
+      }
+
+      const nextTrustState = isInitializing
+        ? 'initializing'
+        : recoveryUntilRef.current > now && stableState !== 'high'
+          ? 'recovery'
+          : stableState
+
+      noiseLevelRef.current = smoothedLevel
+      trustStateRef.current = nextTrustState
+      setNoiseLevel(smoothedLevel)
+      setEstimatedDba(nextDba)
+      setTrustState(nextTrustState)
       setPeakLevel((currentPeak) => Math.max(normalizedPeak, currentPeak * 0.92))
       setNoiseHistory((history) => [...history.slice(1), normalizedLevel])
     }
@@ -96,9 +139,15 @@ function App() {
     dataArrayRef.current = null
 
     setStatus('idle')
+    noiseLevelRef.current = 0
     setNoiseLevel(0)
     setPeakLevel(0)
+    setEstimatedDba(28)
     setNoiseHistory(HISTORY_SEED)
+    setTrustState('initializing')
+    trustStateRef.current = 'initializing'
+    recoveryUntilRef.current = 0
+    monitoringStartedAtRef.current = 0
     setMessage('Monitoring stopped. Start again whenever you are ready.')
   }
 
@@ -136,9 +185,14 @@ function App() {
       analyserRef.current = analyser
       sourceRef.current = source
       dataArrayRef.current = new Uint8Array(analyser.fftSize)
-      lastUiUpdateRef.current = performance.now()
+      noiseLevelRef.current = 0
+      monitoringStartedAtRef.current = performance.now()
+      lastUiUpdateRef.current = monitoringStartedAtRef.current
+      trustStateRef.current = 'initializing'
+      recoveryUntilRef.current = 0
 
       setStatus('listening')
+      setTrustState('initializing')
       setMessage('Listening locally in your browser. Audio is not uploaded.')
       animationFrameRef.current = requestAnimationFrame(analyzeNoise)
     } catch (error) {
@@ -155,8 +209,8 @@ function App() {
     }
   }
 
-  const noiseLabel = getNoiseLabel(noiseLevel)
-  const noiseDescription = getNoiseDescription(noiseLevel)
+  const noiseLabel = getNoiseLabel(trustState)
+  const noiseDescription = getNoiseDescription(trustState)
   const displayLevel = Math.round(noiseLevel * 100)
   const displayPeak = Math.round(peakLevel * 100)
   const meterStyle = useMemo(
@@ -177,7 +231,7 @@ function App() {
         <span className={`status-pill status-${status}`}>{message}</span>
       </header>
 
-      <section className="radar-panel" style={meterStyle}>
+      <section className={`radar-panel trust-${trustState}`} style={meterStyle}>
         <div className="radar-copy">
           <p className="eyebrow">Live microphone scan</p>
           <p>
@@ -188,7 +242,7 @@ function App() {
 
         <div className="radar-card" aria-label={`Current noise level: ${displayLevel}%`}>
           <div className="radar">
-            <ElegantPulseField intensity={noiseLevel} />
+            <ElegantPulseField intensity={noiseLevel} state={trustState} />
           </div>
 
           <svg className="waveform" viewBox="0 0 320 82" aria-hidden="true">
@@ -214,8 +268,8 @@ function App() {
 
           <div className="readout">
             <div>
-              <span className="readout-label">Level</span>
-              <strong>{displayLevel}%</strong>
+              <span className="readout-label">Est. dBA</span>
+              <strong>{estimatedDba}</strong>
             </div>
             <div>
               <span className="readout-label">Peak</span>
