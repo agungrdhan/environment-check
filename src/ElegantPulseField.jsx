@@ -1,65 +1,43 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { motion } from 'framer-motion'
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const DOT_COUNT = 500
-const FIELD_SIZE = 820
-const FIELD_RADIUS = 350
+const FIELD_SIZE = 720
+const FIELD_RADIUS = 320
 const STATE_SETTINGS = {
   high: {
     bloom: 0.92,
     delayScale: 1.25,
-    duration: 3.15,
-    jitter: 18,
-    opacity: 0.72,
-    push: 1.55,
-    reach: 0.58,
+    duration: 2.75,
+    jitter: 20,
+    opacity: 0.8,
+    push: 1.95,
+    reach: 0.82,
     recoil: 0.34,
     sync: 0.34,
   },
-  initializing: {
-    bloom: 0.58,
-    delayScale: 2.85,
-    duration: 6.2,
-    jitter: 4,
-    opacity: 0.48,
-    push: 0.5,
-    reach: 0.62,
-    recoil: 0.1,
-    sync: 0.58,
-  },
   moderate: {
-    bloom: 0.78,
-    delayScale: 2.25,
-    duration: 4.35,
-    jitter: 7,
-    opacity: 0.78,
-    push: 0.95,
-    reach: 0.82,
+    bloom: 0.96,
+    delayScale: 2,
+    duration: 3.8,
+    jitter: 9,
+    opacity: 0.86,
+    push: 1.42,
+    reach: 0.95,
     recoil: 0.2,
     sync: 0.76,
   },
   quiet: {
-    bloom: 1,
-    delayScale: 1.82,
-    duration: 4.7,
+    bloom: 1.08,
+    delayScale: 1.62,
+    duration: 4.05,
     jitter: 0,
     opacity: 1,
-    push: 0.82,
+    push: 1.22,
     reach: 1,
     recoil: 0.16,
     sync: 1,
-  },
-  recovery: {
-    bloom: 0.9,
-    delayScale: 2.05,
-    duration: 5.05,
-    jitter: 3,
-    opacity: 0.86,
-    push: 0.74,
-    reach: 0.9,
-    recoil: 0.14,
-    sync: 0.88,
   },
 }
 
@@ -67,13 +45,12 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
 }
 
-export default function ElegantPulseField({ intensity = 0, state = 'initializing' }) {
-  const reactiveIntensity = clamp(intensity, 0, 1)
-  const settings = STATE_SETTINGS[state] ?? STATE_SETTINGS.initializing
+function ElegantPulseField({ state = 'quiet' }) {
+  const settings = STATE_SETTINGS[state] ?? STATE_SETTINGS.quiet
   const dots = useMemo(() => {
     return Array.from({ length: DOT_COUNT }, (_, index) => {
       const seedIndex = index + 12
-      const radius = Math.sqrt(seedIndex) * 14.2
+      const radius = 66 + Math.sqrt(seedIndex) * 11.6
       const theta = seedIndex * GOLDEN_ANGLE
       const normalizedRadius = clamp(radius / FIELD_RADIUS, 0, 1)
       const variance = Math.sin(seedIndex * 12.9898) * 43758.5453
@@ -93,8 +70,8 @@ export default function ElegantPulseField({ intensity = 0, state = 'initializing
     })
   }, [])
 
-  const pulseDuration = settings.duration - reactiveIntensity * 0.55
-  const fieldScale = 0.94 + reactiveIntensity * 0.03 + (state === 'high' ? 0.018 : 0)
+  const pulseDuration = settings.duration
+  const fieldScale = 0.955 + (state === 'high' ? 0.02 : 0)
 
   return (
     <div className={`pulse-field pulse-field--${state}`} aria-hidden="true">
@@ -113,28 +90,38 @@ export default function ElegantPulseField({ intensity = 0, state = 'initializing
           const deadZone = state === 'high' && dot.normalizedRadius > 0.42 && dot.drift < 0.24
           const fragmented = (state === 'moderate' || state === 'high') && dot.drift > settings.sync
           const jitter = settings.jitter * (dot.drift - 0.5)
+          const wavePresence = reachesDot ? 1 : 0.55
+          const deadZonePresence = deadZone ? 0.48 : 1
           const push =
-            (5 + dot.normalizedRadius * 9 + reactiveIntensity * 13) *
+            (10 + dot.normalizedRadius * 13) *
             settings.push *
-            (reachesDot ? 1 : 0.18)
+            wavePresence *
+            deadZonePresence
           const pushX = Math.cos(dot.theta) * push + jitter
           const pushY = Math.sin(dot.theta) * push - jitter * 0.65
+          const edgeBloomDamping = 1 - dot.normalizedRadius * 0.34
           const bloom =
-            (1.28 + dot.normalizedRadius * 0.2 + reactiveIntensity * 0.44) *
+            (1.34 + dot.normalizedRadius * 0.1) *
             settings.bloom *
+            edgeBloomDamping *
+            wavePresence *
+            deadZonePresence *
             (fragmented ? 0.82 : 1)
           const restingOpacity =
-            (0.32 + reactiveIntensity * 0.1) *
+            0.38 *
             settings.opacity *
-            (deadZone ? 0.2 : reachesDot ? 1 : 0.42)
+            deadZonePresence *
+            (reachesDot ? 1 : 0.68)
           const peakOpacity =
-            (0.82 + reactiveIntensity * 0.18) *
+            0.98 *
             settings.opacity *
-            (deadZone ? 0.28 : reachesDot ? 1 : 0.46)
-          const delay =
+            deadZonePresence *
+            (reachesDot ? 1 : 0.72)
+          const phaseOffset =
             dot.delay * settings.delayScale +
             (fragmented ? dot.lag : 0) +
             (state === 'high' ? dot.drift * 0.55 : 0)
+          const delay = -((pulseDuration - phaseOffset) % pulseDuration)
           const recoil = settings.recoil
 
           return (
@@ -155,19 +142,26 @@ export default function ElegantPulseField({ intensity = 0, state = 'initializing
                     : ['blur(0px)', 'blur(0.35px)', 'blur(0.85px)', 'blur(0.18px)', 'blur(0px)'],
                 opacity:
                   state === 'high'
-                    ? [restingOpacity, peakOpacity * 0.42, peakOpacity, restingOpacity * 0.52, restingOpacity]
-                    : [restingOpacity, peakOpacity * 0.54, peakOpacity, peakOpacity * 0.62, restingOpacity],
+                    ? [restingOpacity, peakOpacity, peakOpacity * 0.72, restingOpacity * 0.62, restingOpacity]
+                    : [restingOpacity, peakOpacity, peakOpacity * 0.76, peakOpacity * 0.56, restingOpacity],
                 scale:
                   state === 'high'
-                    ? [0.82, 1.16, bloom * 0.74, 1.28, 0.82]
-                    : [0.88, 1.08, bloom, 1 + recoil, 0.88],
-                x: [dot.x, dot.x + pushX, dot.x - pushX * recoil, dot.x + jitter * 0.18, dot.x],
-                y: [dot.y, dot.y + pushY, dot.y - pushY * recoil, dot.y - jitter * 0.12, dot.y],
+                    ? [0.84, bloom * 0.9, 1.02, 0.92, 0.84]
+                    : [0.86, bloom, 1 + recoil * 0.32, 0.94, 0.86],
+                x:
+                  state === 'high'
+                    ? [dot.x, dot.x + pushX, dot.x - pushX * recoil, dot.x - pushX * 0.08, dot.x]
+                    : [dot.x, dot.x + pushX, dot.x - pushX * recoil, dot.x - pushX * 0.06, dot.x],
+                y:
+                  state === 'high'
+                    ? [dot.y, dot.y + pushY, dot.y - pushY * recoil, dot.y - pushY * 0.08, dot.y]
+                    : [dot.y, dot.y + pushY, dot.y - pushY * recoil, dot.y - pushY * 0.06, dot.y],
               }}
               transition={{
                 delay,
                 duration: pulseDuration,
                 ease: [0.22, 1, 0.36, 1],
+                times: [0, 0.3, 0.5, 0.72, 1],
                 repeat: Infinity,
               }}
             />
@@ -177,3 +171,5 @@ export default function ElegantPulseField({ intensity = 0, state = 'initializing
     </div>
   )
 }
+
+export default memo(ElegantPulseField)

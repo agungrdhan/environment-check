@@ -69,6 +69,8 @@
   max-width: 620px;
   opacity: 0.58;
   text-align: center;
+  position: relative;
+  z-index: 3;
 }
 
 .radar-copy p + p {
@@ -78,8 +80,9 @@
 .radar-card {
   align-items: center;
   display: grid;
-  gap: 18px;
+  gap: clamp(106px, 11vw, 142px);
   justify-items: center;
+  margin-top: clamp(64px, 8vw, 104px);
   min-width: 0;
   width: 100%;
 }
@@ -90,7 +93,7 @@
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  max-width: min(58svh, 760px);
+  max-width: min(52svh, 680px);
   min-width: 320px;
   overflow: visible;
   position: relative;
@@ -98,7 +101,23 @@
   transition:
     box-shadow 0.18s ease,
     transform 0.18s ease;
-  width: min(76vw, 760px);
+  width: min(70vw, 680px);
+}
+
+.field-db-readout {
+  color: var(--text-h);
+  font-size: clamp(1.8rem, 4.6vw, 3.8rem);
+  font-weight: 650;
+  inset: 50% auto auto 50%;
+  letter-spacing: -0.08em;
+  line-height: 1;
+  pointer-events: none;
+  position: absolute;
+  text-shadow:
+    0 0 18px rgba(233, 202, 117, 0.22),
+    0 0 44px rgba(0, 0, 0, 0.72);
+  transform: translate(-50%, -50%);
+  z-index: 2;
 }
 
 .pulse-field {
@@ -117,24 +136,6 @@
   position: absolute;
 }
 
-.pulse-field--initializing {
-  --field-dot-core: rgba(255, 246, 218, 0.94);
-  --field-dot-inner: rgba(245, 213, 137, 0.78);
-  --field-dot-mid: rgba(215, 174, 82, 0.58);
-  --field-dot-edge: rgba(154, 111, 37, 0.34);
-  --field-dot-glow: rgba(233, 202, 117, 0.5);
-  --field-dot-bloom: rgba(233, 202, 117, 0.18);
-}
-
-.pulse-field--quiet {
-  --field-dot-core: rgba(255, 255, 255, 1);
-  --field-dot-inner: rgba(226, 250, 255, 0.98);
-  --field-dot-mid: rgba(168, 232, 255, 1);
-  --field-dot-edge: rgba(74, 176, 220, 0.68);
-  --field-dot-glow: rgba(224, 250, 255, 0.94);
-  --field-dot-bloom: rgba(93, 202, 255, 0.36);
-}
-
 .pulse-field--moderate {
   --field-dot-core: rgba(255, 248, 225, 0.98);
   --field-dot-inner: rgba(246, 216, 142, 0.92);
@@ -151,15 +152,6 @@
   --field-dot-edge: rgba(82, 58, 26, 0.26);
   --field-dot-glow: rgba(233, 202, 117, 0.36);
   --field-dot-bloom: rgba(233, 202, 117, 0.12);
-}
-
-.pulse-field--recovery {
-  --field-dot-core: rgba(255, 252, 238, 1);
-  --field-dot-inner: rgba(250, 225, 156, 0.96);
-  --field-dot-mid: rgba(233, 202, 117, 0.86);
-  --field-dot-edge: rgba(177, 127, 39, 0.52);
-  --field-dot-glow: rgba(255, 238, 190, 0.76);
-  --field-dot-bloom: rgba(233, 202, 117, 0.28);
 }
 
 .pulse-field__cloud {
@@ -184,9 +176,10 @@
 .waveform {
   height: 58px;
   max-width: 520px;
-  opacity: 0.42;
+  margin-top: 0;
+  opacity: 0.34;
   overflow: visible;
-  width: 60%;
+  width: min(58%, 520px);
 }
 
 .waveform polyline {
@@ -211,9 +204,8 @@
 .signal-summary {
   align-items: center;
   display: grid;
-  gap: clamp(18px, 4vw, 36px);
   grid-column: 1 / -1;
-  grid-template-columns: minmax(180px, 0.9fr) max-content;
+  justify-content: center;
 }
 
 .readout {
@@ -403,6 +395,11 @@
   .radar {
     min-width: 0;
     width: min(82vw, 480px);
+  }
+
+  .radar-card {
+    margin-top: 48px;
+    gap: 78px;
   }
 
   .waveform {
